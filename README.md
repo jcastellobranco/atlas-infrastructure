@@ -9,12 +9,16 @@ Infrastructure-as-code scaffold for the integrated ATLAS AI platform on AWS ECS 
 - Private PostgreSQL RDS, managed master password, backups and deletion protection.
 - ECR image repositories, CloudWatch logs, internal Cloud Map discovery.
 - GitHub Actions: offline Terraform validation, manual AWS plan, manually approved apply, manually approved ECS deployment.
+- Local Kubernetes (kind) deployment of the core platform with Kustomize: probes, resource limits, HPAs, PodDisruptionBudgets, hardened security contexts and default-deny NetworkPolicies. See [Kubernetes guide](docs/KUBERNETES.md).
 
 ## Repository layout
 
 - `terraform/environments/dev`: Terraform root module, examples and S3 backend.
 - `terraform/modules/platform`: AWS networking, ALB, ECS, RDS and ECR.
-- `.github/workflows`: Terraform validation, plan, apply and ECS deployment.
+- `k8s/base`: Kubernetes workloads shared by every environment; `k8s/overlays/local`: kind overlay with in-cluster PostgreSQL.
+- `scripts/k8s-up.sh`, `scripts/k8s-down.sh`: create and remove the local cluster.
+- `.github/workflows`: Terraform validation, Kubernetes manifest validation, plan, apply and ECS deployment.
+- `docs/KUBERNETES.md`: local Kubernetes architecture, run steps and security choices.
 - `docs/BOOTSTRAP.md`: AWS/GitHub setup and prerequisites.
 - `docs/OPERATIONS.md`: rollout, recovery, observability and security.
 

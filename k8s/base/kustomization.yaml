@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Application workloads shared by every environment. The database is not here:
+# the local overlay runs PostgreSQL in-cluster, while AWS uses RDS (see terraform/).
+resources:
+  - config.yaml
+  - migrate-job.yaml
+  - backend.yaml
+  - worker.yaml
+  - frontend.yaml
+  - autoscaling.yaml
+  - disruption-budgets.yaml
+  - network-policies.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: atlas
+    includeSelectors: false

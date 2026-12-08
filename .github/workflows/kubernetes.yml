@@ -1,0 +1,29 @@
+name: Kubernetes validation
+on:
+  pull_request:
+    paths: ['k8s/**', 'scripts/k8s-*.sh', '.github/workflows/kubernetes.yml']
+  push:
+    paths: ['k8s/**', 'scripts/k8s-*.sh', '.github/workflows/kubernetes.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  KUBECONFORM_VERSION: v0.6.7
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install kubeconform
+        run: |
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar -xz kubeconform
+          sudo mv kubeconform /usr/local/bin/
+      - name: Render the local overlay
+        run: |
+          # The real secrets.env is gitignored; render with the example values.
+          cp k8s/overlays/local/secrets.env.example k8s/overlays/local/secrets.env
+          kubectl kustomize k8s/overlays/local > rendered.yaml
+      - name: Validate against Kubernetes schemas
+        run: kubeconform -strict -summary -kubernetes-version 1.31.0 rendered.yaml
+      - name: Lint shell scripts
+        run: shellcheck scripts/k8s-*.sh
