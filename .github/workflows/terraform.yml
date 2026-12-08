@@ -4,19 +4,26 @@ on:
     paths: ['terraform/**', '.github/workflows/terraform.yml']
   push:
     paths: ['terraform/**', '.github/workflows/terraform.yml']
+  schedule:
+    # Weekly, so a broken main surfaces even when terraform/** is untouched.
+    - cron: '0 6 * * 1'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   validate:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [dev, demo]
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
       - name: Terraform format
         run: terraform fmt -check -recursive terraform
       - name: Terraform validate (no AWS credentials)
-        working-directory: terraform/environments/dev
+        working-directory: terraform/environments/${{ matrix.environment }}
         run: |
           terraform init -backend=false
           terraform validate
