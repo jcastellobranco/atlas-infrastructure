@@ -1,0 +1,8 @@
+# Small local cluster: one control plane, one worker. Fits a 16 GB laptop
+# (tested target: Apple silicon with OrbStack or Colima as the container runtime).
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: atlas
+nodes:
+  - role: control-plane
+  - role: worker

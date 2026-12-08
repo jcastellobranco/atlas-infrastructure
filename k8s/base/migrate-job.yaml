@@ -1,0 +1,89 @@
+# Applies the platform's SQL migrations in order, mirroring the `migrate`
+# service in ai-inference-platform/docker-compose.fullstack.yml.
+# The SQL files are loaded into the `atlas-migrations` ConfigMap by
+# scripts/k8s-up.sh from the sibling ai-inference-platform checkout.
+# Jobs are immutable: the script deletes this Job before each apply.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: atlas-migrate
+  labels:
+    app.kubernetes.io/name: atlas-migrate
+spec:
+  backoffLimit: 6
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: atlas-migrate
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: postgres:17-alpine
+          envFrom:
+            - configMapRef:
+                name: atlas-config
+          env:
+            - name: PGHOST
+              value: db
+            - name: PGUSER
+              value: app
+            - name: PGDATABASE
+              value: platform
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: atlas-secrets
+                  key: POSTGRES_PASSWORD
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              until pg_isready -q; do echo "waiting for database"; sleep 2; done
+              run() { psql -v ON_ERROR_STOP=1 -f "/migrations/$1"; }
+              run 001_init.sql
+              run 002_roles.sql
+              run 003_seed.sql
+              run 004_durable_jobs.sql
+              run 005_worker.sql
+              run 006_retry_state.sql
+              # 007-009 narrow CHECK constraints; skip them on an upgraded schema,
+              # exactly as the Compose migrate service does.
+              if [ "$(psql -v ON_ERROR_STOP=1 -Atc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'jobs' AND column_name = 'agent_workflow')")" = "t" ]; then
+                echo "Existing agent workflow schema detected; skipping historical migrations 007-009"
+              else
+                run 007_rag_jobs.sql
+                run 008_agent_jobs.sql
+                run 009_agent_workflow.sql
+              fi
+              run 010_compliance_workflow.sql
+              run 011_compliance_documents.sql
+              run 012_browser_auth.sql
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: migrations
+              mountPath: /migrations
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: migrations
+          configMap:
+            name: atlas-migrations
+        - name: tmp
+          emptyDir: {}

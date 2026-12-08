@@ -7,4 +7,5 @@ terraform.tfvars
 *.hcl
 !*.hcl.example
 .env
+k8s/overlays/local/secrets.env
 .DS_Store

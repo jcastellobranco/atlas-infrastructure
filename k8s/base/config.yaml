@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: atlas-config
+data:
+  DB_HOST: db
+  DB_PORT: "5432"
+  DB_NAME: platform
+  JWT_ISSUER: portfolio-dev
+  JWT_AUDIENCE: ai-platform
+  COOKIE_SECURE: "false"
+  WORKER_METRICS_PORT: "9101"
